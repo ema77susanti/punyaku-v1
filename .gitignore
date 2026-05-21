@@ -1,0 +1,58 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+*.spec
+
+# Virtual envs
+venv/
+.venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# App runtime
+/logs/
+/database/
+/temp/
+/cache/
+/backup/
+/ffmpeg/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+.license_cache
+.session_state
+
+# Build
+/build_dist/
+*.dist/
+*.build/
+
+# Secrets
+*.env
+.env.local
+client_secret*.json
+token.json
+oauth_state.json
+/.secrets/
+/config/
+/media/
+/thumbnails/
+.pytest_cache/

@@ -1,0 +1,9 @@
+Place a 512x512 PNG icon here named ``app.png`` for Linux builds.
+The Windows build expects ``app.ico`` (multi-resolution).
+The macOS build expects ``app.icns``.
+
+A vector source is provided in ``app.svg``; convert it with:
+
+    inkscape app.svg --export-type=png --export-width=512 --export-filename=app.png
+    magick convert app.png app.ico
+    iconutil -c icns app.iconset
