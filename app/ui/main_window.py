@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.config.settings import get_settings
+from app.core.logger import get_logger
 from app.services.notification_service import get_notifications
 from app.ui.components.notification_overlay import NotificationOverlay
 from app.ui.components.sidebar import Sidebar
@@ -28,6 +29,8 @@ from app.ui.pages.scheduler import SchedulerPage
 from app.ui.pages.settings_page import SettingsPage
 from app.ui.pages.themes import ThemesPage
 from app.ui.theme import apply_theme
+
+log = get_logger("main_window")
 
 
 class MainWindow(QMainWindow):
@@ -75,46 +78,59 @@ class MainWindow(QMainWindow):
         get_notifications().subscribe(self.overlay.add)
 
     def _register_pages(self) -> None:
-        page_dashboard = DashboardPage()
-        page_live = LiveManagerPage()
-        page_channels = ChannelsPage()
-        page_playlists = PlaylistsPage()
-        page_scheduler = SchedulerPage()
-        page_ffmpeg = FFmpegPage()
-        page_encoder = EncoderPage()
-        page_logs = LogsPage()
-        page_analytics = AnalyticsPage()
-        page_settings = SettingsPage()
-        page_api = APIManagerPage()
-        page_backup = BackupPage()
-        page_license = LicensePage()
-        page_remote = RemotePage()
-        page_themes = ThemesPage()
-
-        page_settings.settings_saved = self._apply_settings_changes
-        page_themes.on_theme_changed = self._apply_theme
-
-        ordered = [
-            ("dashboard", page_dashboard),
-            ("live_manager", page_live),
-            ("channels", page_channels),
-            ("playlists", page_playlists),
-            ("scheduler", page_scheduler),
-            ("ffmpeg", page_ffmpeg),
-            ("encoder", page_encoder),
-            ("logs", page_logs),
-            ("analytics", page_analytics),
-            ("settings", page_settings),
-            ("api", page_api),
-            ("backup", page_backup),
-            ("license", page_license),
-            ("remote", page_remote),
-            ("themes", page_themes),
+        # Construct each page individually so a single failure doesn't prevent
+        # the rest of the UI from loading. We log per page to make hangs or
+        # exceptions immediately diagnosable from the console output.
+        factories: list[tuple[str, type]] = [
+            ("dashboard",    DashboardPage),
+            ("live_manager", LiveManagerPage),
+            ("channels",     ChannelsPage),
+            ("playlists",    PlaylistsPage),
+            ("scheduler",    SchedulerPage),
+            ("ffmpeg",       FFmpegPage),
+            ("encoder",      EncoderPage),
+            ("logs",         LogsPage),
+            ("analytics",    AnalyticsPage),
+            ("settings",     SettingsPage),
+            ("api",          APIManagerPage),
+            ("backup",       BackupPage),
+            ("license",      LicensePage),
+            ("remote",       RemotePage),
+            ("themes",       ThemesPage),
         ]
-        for key, page in ordered:
+        for key, ctor in factories:
+            log.info("Building page: %s…", key)
+            try:
+                page = ctor()
+            except Exception as exc:  # noqa: BLE001
+                log.exception("Failed to build page %s: %s", key, exc)
+                page = self._make_error_page(key, exc)
             self.stack.addWidget(page)
             self._pages[key] = page
             self._page_keys.append(key)
+
+        settings_page = self._pages.get("settings")
+        if settings_page is not None and hasattr(settings_page, "settings_saved"):
+            settings_page.settings_saved = self._apply_settings_changes
+        themes_page = self._pages.get("themes")
+        if themes_page is not None and hasattr(themes_page, "on_theme_changed"):
+            themes_page.on_theme_changed = self._apply_theme
+        log.info("All %d pages registered.", len(self._pages))
+
+    def _make_error_page(self, key: str, exc: Exception) -> QWidget:
+        from PySide6.QtWidgets import QLabel
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(40, 40, 40, 40)
+        title = QLabel(f"Failed to build '{key}' page")
+        title.setStyleSheet("color:#ff6688; font-size:18px; font-weight:600;")
+        detail = QLabel(str(exc))
+        detail.setStyleSheet("color:#bbb;")
+        detail.setWordWrap(True)
+        v.addWidget(title)
+        v.addWidget(detail)
+        v.addStretch(1)
+        return w
 
     def _navigate(self, key: str) -> None:
         if key not in self._pages:
